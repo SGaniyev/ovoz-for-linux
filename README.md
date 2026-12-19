@@ -19,11 +19,11 @@ Then:
 
 ```powershell
 git clone https://github.com/SGaniyev/ovoz-for-windows.git
-cd ovoz-for-windows\desktop
+cd ovoz-for-windows\windows
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-The script downloads [tinyasr](https://github.com/dkaraush/tinyasr) and its models (about 70 MB), builds the app, installs it to `%LOCALAPPDATA%\Programs\Ovoz` and adds **Ovoz** to the Start menu. With `-NoInstall` it only builds `desktop\dist\Ovoz`. That folder works on any 64-bit PC: copy it and start `Ovoz.exe`.
+The script downloads [tinyasr](https://github.com/dkaraush/tinyasr) and its models (about 70 MB), builds the app, installs it to `%LOCALAPPDATA%\Programs\Ovoz` and adds **Ovoz** to the Start menu. With `-NoInstall` it only builds `dist\Ovoz`. That folder works on any 64-bit PC: copy it and start `Ovoz.exe`.
 
 ## Install on Linux
 
