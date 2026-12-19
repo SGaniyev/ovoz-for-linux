@@ -33,8 +33,8 @@ You need a 64-bit desktop with X11, or Wayland with XWayland (every usual deskto
 sudo apt install git build-essential pulseaudio-utils fontconfig
 curl https://sh.rustup.rs -sSf | sh    # Rust, if you do not have it
 
-git clone https://github.com/SGaniyev/ovoz-for-windows.git
-cd ovoz-for-windows/desktop
+git clone https://github.com/SGaniyev/ovoz-for-linux.git
+cd ovoz-for-linux/desktop
 ./build.sh
 ```
 
