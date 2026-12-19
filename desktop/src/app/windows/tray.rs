@@ -1,8 +1,7 @@
 //! The icon near the clock and its menu.
 
-use super::{WM_TRAY, settings};
+use super::{Choice, MenuState, WM_TRAY, settings};
 use ovoz_core::icon::{self, Icon};
-use ovoz_core::language::{self, Language};
 use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::UI::HiDpi::{GetDpiForSystem, GetSystemMetricsForDpi};
@@ -103,44 +102,19 @@ fn make_icon(icon: Icon, rgb: u32) -> Result<HICON> {
     }
 }
 
-#[derive(Clone, Copy)]
-pub enum Choice {
-    Live(bool),
-    Hotkey(usize),
-    Language(usize),
-    StartAtLogin(bool),
-    Quit,
-}
-
 /// Shows the menu and waits for a choice. The main window's messages are handled meanwhile.
-pub fn ask(window: HWND, live: bool, hotkey: usize, language: &Language) -> Option<Choice> {
-    let mut items: Vec<Option<(String, bool, Choice)>> = vec![]; // `None` is a line
-    for (i, (_, _, name)) in settings::HOTKEYS.iter().enumerate() {
-        items.push(Some((format!("Tugma: {name}"), i == hotkey, Choice::Hotkey(i))));
-    }
-    items.push(None);
-    items.push(Some(("Jonli yozish".into(), live, Choice::Live(true))));
-    items.push(Some(("Gapirib bo'lgach yozish".into(), !live, Choice::Live(false))));
-    items.push(None);
-    for (i, each) in language::ALL.iter().enumerate() {
-        items.push(Some((each.title.into(), each == language, Choice::Language(i))));
-    }
-    items.push(None);
-    let starts = settings::starts_at_login();
-    items.push(Some(("Windows yonganda ishga tushsin".into(), starts, Choice::StartAtLogin(!starts))));
-    items.push(Some(("Chiqish".into(), false, Choice::Quit)));
-
+pub fn ask(window: HWND, state: MenuState) -> Option<Choice> {
+    let mut choices = vec![];
     unsafe {
         let menu = CreatePopupMenu().ok()?;
-        let title = format!("{}: bosib turing yoki 2 marta bosing", settings::HOTKEYS[hotkey].2);
-        _ = AppendMenuW(menu, MF_GRAYED, 0, &HSTRING::from(title));
-        _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
-        for (i, item) in items.iter().enumerate() {
-            _ = match item {
-                Some((title, true, _)) => AppendMenuW(menu, MF_CHECKED, i + 1, &HSTRING::from(title)),
-                Some((title, false, _)) => AppendMenuW(menu, MF_STRING, i + 1, &HSTRING::from(title)),
-                None => AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null()),
-            };
+        _ = AppendMenuW(menu, MF_GRAYED, 0, &HSTRING::from(state.title()));
+        for part in state.parts() {
+            _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+            for item in part {
+                choices.push(item.choice);
+                let flags = if item.checked { MF_CHECKED } else { MF_STRING };
+                _ = AppendMenuW(menu, flags, choices.len(), &HSTRING::from(item.title));
+            }
         }
         let mut at = POINT::default();
         _ = GetCursorPos(&mut at);
@@ -148,7 +122,6 @@ pub fn ask(window: HWND, live: bool, hotkey: usize, language: &Language) -> Opti
         _ = SetForegroundWindow(window);
         let picked = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, at.x, at.y, 0, window, None).0;
         _ = DestroyMenu(menu);
-        let item = items.get((picked as usize).checked_sub(1)?)?;
-        item.as_ref().map(|(_, _, choice)| *choice)
+        choices.get((picked as usize).checked_sub(1)?).copied()
     }
 }

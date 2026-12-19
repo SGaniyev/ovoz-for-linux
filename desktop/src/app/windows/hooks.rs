@@ -5,20 +5,13 @@
 //! shortcuts with it keep working.
 
 use super::keyboard::{self, OURS};
-use super::{WM_INPUT_EVENT, post};
+use super::{Input, WM_INPUT_EVENT, post};
 use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU32, Ordering::Relaxed};
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-
-/// What `WM_INPUT_EVENT` reports in its WPARAM. The LPARAM is the time in milliseconds.
-pub const PRESS: usize = 0;
-pub const RELEASE: usize = 1;
-pub const ESCAPE: usize = 2;
-pub const MODIFIER: usize = 3;
-pub const OTHER: usize = 4;
 
 const WM_WATCH_MOUSE: u32 = WM_APP + 1;
 /// A held key repeats every few dozen ms. After a longer silence its release was lost.
@@ -110,8 +103,9 @@ fn other_modifier_down(hotkey: u16) -> bool {
     modifiers_down(hotkey, true).next().is_some()
 }
 
-fn report(what: usize, time: u32) {
-    post(WM_INPUT_EVENT, what, time as isize);
+/// The message carries the input and its time in milliseconds.
+fn report(what: Input, time: u32) {
+    post(WM_INPUT_EVENT, what as usize, time as isize);
 }
 
 unsafe extern "system" fn on_key(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
@@ -140,14 +134,14 @@ fn hide(key: &KBDLLHOOKSTRUCT, down: bool) -> bool {
         return false;
     }
     if vk == VK_ESCAPE {
-        report(ESCAPE, key.time);
+        report(Input::Escape, key.time);
         return HELD.load(Relaxed) || DICTATING.load(Relaxed);
     }
     let is_modifier = matches!(
         vk,
         VK_LCONTROL | VK_RCONTROL | VK_LMENU | VK_RMENU | VK_LSHIFT | VK_RSHIFT | VK_LWIN | VK_RWIN | VK_CAPITAL
     );
-    report(if is_modifier { MODIFIER } else { OTHER }, key.time);
+    report(if is_modifier { Input::Modifier } else { Input::Other }, key.time);
     if HELD.swap(false, Relaxed) {
         // A shortcut such as Alt+Tab: let the apps see both keys, in their order.
         PASSED.store(true, Relaxed);
@@ -166,7 +160,7 @@ fn hotkey_down(time: u32, hotkey: u16) -> bool {
         if silence < LOST_RELEASE_MS {
             return true; // the key repeats while it is held
         }
-        report(RELEASE, time);
+        report(Input::Release, time);
     }
     let passed = other_modifier_down(hotkey);
     PASSED.store(passed, Relaxed);
@@ -174,7 +168,7 @@ fn hotkey_down(time: u32, hotkey: u16) -> bool {
     if !passed {
         // A stuck Ctrl would turn our Backspace into "delete the word".
         keyboard::release(&modifiers_down(hotkey, false).collect::<Vec<_>>());
-        report(PRESS, time);
+        report(Input::Press, time);
     }
     !passed
 }
@@ -185,7 +179,7 @@ fn hotkey_up(time: u32) -> bool {
     }
     let held = HELD.swap(false, Relaxed);
     if held {
-        report(RELEASE, time);
+        report(Input::Release, time);
     }
     held
 }
@@ -193,7 +187,7 @@ fn hotkey_up(time: u32) -> bool {
 unsafe extern "system" fn on_mouse(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code == HC_ACTION as i32 && matches!(wparam.0 as u32, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN) {
         let click = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
-        report(OTHER, click.time);
+        report(Input::Other, click.time);
     }
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
 }

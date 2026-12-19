@@ -1,6 +1,6 @@
 //! The recognition thread. It keeps one model in memory and handles dictations one after another.
 
-use super::{WM_WAKE, post};
+use super::platform;
 use ovoz_core::language::Language;
 use ovoz_core::recognizer::Recognizer;
 use std::path::{Path, PathBuf};
@@ -29,7 +29,7 @@ pub struct Replies(Sender<Reply>);
 impl Replies {
     pub fn send(&self, reply: Reply) {
         _ = self.0.send(reply);
-        post(WM_WAKE, 0, 0);
+        platform::wake();
     }
 }
 

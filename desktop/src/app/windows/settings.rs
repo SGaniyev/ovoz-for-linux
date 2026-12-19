@@ -1,15 +1,10 @@
 //! The user's choices, in the registry under HKEY_CURRENT_USER.
 
 use windows::Win32::System::Registry::*;
-use windows::Win32::UI::Input::KeyboardAndMouse::{VIRTUAL_KEY, VK_F9, VK_RCONTROL, VK_RMENU};
 use windows::core::{HSTRING, PCWSTR, Result, w};
 
 const OVOZ: PCWSTR = w!("Software\\Ovoz");
 const RUN: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
-
-/// The keys that can start a dictation: id, key, name.
-pub const HOTKEYS: [(&str, VIRTUAL_KEY, &str); 3] =
-    [("ralt", VK_RMENU, "O'ng Alt"), ("rctrl", VK_RCONTROL, "O'ng Ctrl"), ("f9", VK_F9, "F9")];
 
 pub fn get(name: &str) -> Option<String> {
     read(OVOZ, name)
@@ -42,12 +37,13 @@ pub fn starts_at_login() -> bool {
     read(RUN, "Ovoz").is_some_and(|command| command.eq_ignore_ascii_case(&launch_command()))
 }
 
-pub fn set_start_at_login(on: bool) -> Result<()> {
-    if on {
+pub fn set_start_at_login(on: bool) -> std::result::Result<(), String> {
+    let result = if on {
         write(RUN, "Ovoz", &launch_command())
     } else {
         unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, w!("Ovoz")) }.ok()
-    }
+    };
+    result.map_err(|e| e.message())
 }
 
 /// The taskbar's own theme, which can differ from that of the apps.

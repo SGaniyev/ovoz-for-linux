@@ -3,7 +3,7 @@ name = "ovoz"
 version = "1.0.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
-description = "Offline push-to-talk dictation for Windows"
+description = "Offline push-to-talk dictation for Windows and Linux"
 
 [lib]
 name = "ovoz_core"
@@ -26,7 +26,15 @@ test-audio = []
 tinyasr = { path = "vendor/tinyasr" }
 unicode-normalization = "0.1"
 
-[dependencies.windows]
+[target.'cfg(target_os = "linux")'.dependencies]
+arboard = { version = "3", default-features = false, features = ["wayland-data-control", "image-data"] }
+evdev = "0.13"
+fontdue = "0.9"
+ksni = { version = "0.3", default-features = false, features = ["async-io", "blocking"] }
+x11rb = { version = "0.13", features = ["randr", "resource_manager", "shape", "xkb", "xtest"] }
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+
+[target.'cfg(windows)'.dependencies.windows]
 # 0.58 is the last version that links without Visual Studio or a full MinGW.
 version = "0.58"
 features = [
