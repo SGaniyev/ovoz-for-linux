@@ -10,8 +10,10 @@ app_dir, wav = map(os.path.abspath, sys.argv[1:3])
 home = tempfile.mkdtemp()
 os.environ.update(XDG_CONFIG_HOME=home, XDG_RUNTIME_DIR=home, PATH=f"{home}:{os.environ['PATH']}")
 os.environ.pop("WAYLAND_DISPLAY", None)
+# The silence after the speech is part of the file: `-re` slows down only what is read, not what a filter adds.
+subprocess.check_call(["ffmpeg", "-v", "error", "-i", wav, "-af", "apad=pad_dur=60", f"{home}/speech.wav"])
 with open(f"{home}/parec", "w") as f:
-    f.write(f'#!/bin/sh\nexec ffmpeg -v error -re -i "{wav}" -af apad -f s16le -ac 1 -ar 16000 -flush_packets 1 -\n')
+    f.write(f'#!/bin/sh\nexec ffmpeg -v error -re -i "{home}/speech.wav" -f s16le -ac 1 -ar 16000 -flush_packets 1 -\n')
 os.chmod(f"{home}/parec", 0o755)
 subprocess.Popen(["openbox"], stderr=subprocess.DEVNULL)
 time.sleep(1)
@@ -19,6 +21,7 @@ time.sleep(1)
 import evdev, gi
 from evdev import ecodes as e
 gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GLib, Gtk
 
 keyboard = evdev.UInput(name="Ovoz test keyboard")
